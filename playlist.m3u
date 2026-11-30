@@ -1,8 +1,2 @@
 #EXTM3U
-# Updated: 2026-11-30 15:21:56 UTC
-#EXTINF:-1 tvg-id="UCN6sm8iHiPd0cnoUardDAnw" tvg-name="Channel 1" tvg-logo="" group-title="BD News",Channel 1 (LIVE)
-https://www.youtube.com/watch?v=AACMXNM8Wv8
-#EXTINF:-1 tvg-id="UC2HXZuHFLddZib4gDl1m6cA" tvg-name="Channel 2" tvg-logo="" group-title="BD News",Channel 2 (LIVE)
-https://www.youtube.com/watch?v=LvKp6PB5bSo
-#EXTINF:-1 tvg-id="UCxHoBXkY88Tb8z1Ssj6CWsQ" tvg-name="Channel 3" tvg-logo="" group-title="BD News",Channel 3 (LIVE)
-https://www.youtube.com/watch?v=fp5GCGnWDiI
+# Playlist will be automatically populated by GitHub Actions every 12 hours.

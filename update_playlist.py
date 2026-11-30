@@ -25,51 +25,62 @@ def fetch_html(url: str) -> str:
         return resp.read().decode("utf-8", errors="ignore")
 
 
-def extract_channel_title(html: str, fallback: str) -> str:
-    m = re.search(r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']', html)
-    if m:
-        title = m.group(1).strip()
-        if title and title.lower() != "youtube":
-            return title
-    m2 = re.search(r"<title>(.*?)</title>", html, re.DOTALL | re.IGNORECASE)
-    if m2:
-        t = re.sub(r"\s+", " ", m2.group(1)).replace("- YouTube", "").strip()
-        if t:
-            return t
-    return fallback
+def normalize_handle_url(handle: str) -> str:
+    h = handle.strip()
+    if h.startswith("http://") or h.startswith("https://"):
+        base = h.rstrip("/")
+    else:
+        if not h.startswith("@"):
+            h = "@" + h
+        base = f"https://www.youtube.com/{h}"
+    return base
 
 
-def find_live_video_id(channel_id: str) -> tuple[str | None, str]:
-    live_url = f"https://www.youtube.com/channel/{channel_id}/live"
-    html = fetch_html(live_url)
-    title_hint = extract_channel_title(html, channel_id)
-
-    canonical_match = re.search(r'<link[^>]+rel=["\']canonical["\'][^>]+href=["\']https?://www\.youtube\.com/watch\?v=([a-zA-Z0-9_-]{11})["\']', html)
-    is_live_now = (
-        '"isLive":true' in html
-        or '"isLiveNow":true' in html
-        or '"badging":{"badgeRenderer":{"label":{"simpleText":"LIVE"}' in html
-        or ('LIVE' in html and '"style":"LIVE"' in html)
+def extract_live_video_id_from_html(html: str) -> str | None:
+    # 1) Canonical watch URL on /live page
+    m_canon = re.search(
+        r'<link[^>]+rel=["\']canonical["\'][^>]+href=["\']https?://(?:www\.)?youtube\.com/watch\?v=([a-zA-Z0-9_-]{11})["\']',
+        html,
     )
+    if m_canon:
+        vid = m_canon.group(1)
+        # Verify stream is actually live rather than a static channel page
+        if '"isLiveNow":true' in html or '"isLive":true' in html:
+            return vid
 
-    vid_match = re.search(r'"videoId":"([a-zA-Z0-9_-]{11})"', html)
-    video_id = canonical_match.group(1) if canonical_match else (vid_match.group(1) if vid_match else None)
+    # 2) Look for videoId inside playerResponse or live stream metadata
+    for m in re.finditer(r'"videoId":"([a-zA-Z0-9_-]{11})"', html):
+        vid = m.group(1)
+        snippet = html[max(0, m.start() - 500): m.end() + 900]
+        if '"isLiveNow":true' in snippet or ('"isLive":true' in snippet and '"style":"LIVE"' in snippet):
+            return vid
+        if '"label":{"simpleText":"LIVE"}' in snippet or '"style":"LIVE"' in snippet:
+            return vid
 
-    if video_id and is_live_now:
-        return video_id, title_hint
+    return None
 
-    streams_url = f"https://www.youtube.com/channel/{channel_id}/streams"
+
+def find_live_watch_url(handle: str) -> str | None:
+    base = normalize_handle_url(handle)
+    live_url = f"{base}/live"
     try:
-        s_html = fetch_html(streams_url)
-        for m in re.finditer(r'"videoId":"([a-zA-Z0-9_-]{11})"', s_html):
-            candidate = m.group(1)
-            window = s_html[max(0, m.start() - 400): m.end() + 800]
-            if '"label":{"simpleText":"LIVE"}' in window or '"style":"LIVE"' in window:
-                return candidate, title_hint
+        html = fetch_html(live_url)
+        vid = extract_live_video_id_from_html(html)
+        if vid:
+            return f"https://www.youtube.com/watch?v={vid}"
     except Exception:
         pass
 
-    return None, title_hint
+    streams_url = f"{base}/streams"
+    try:
+        s_html = fetch_html(streams_url)
+        vid = extract_live_video_id_from_html(s_html)
+        if vid:
+            return f"https://www.youtube.com/watch?v={vid}"
+    except Exception:
+        pass
+
+    return None
 
 
 def main():
@@ -80,30 +91,23 @@ def main():
     lines = ["#EXTM3U", f"# Updated: {now_str}"]
 
     for ch in channels:
-        ch_id = ch.get("channel_id", "").strip()
-        default_name = ch.get("name", ch_id).strip()
-        group = ch.get("group", "YouTube Live").strip()
+        name = ch.get("name", "").strip()
+        handle = ch.get("handle", "").strip()
+        group = ch.get("group", "BD News").strip()
         logo = ch.get("logo", "").strip()
 
-        if not ch_id:
+        if not handle:
             continue
 
-        try:
-            video_id, title_hint = find_live_video_id(ch_id)
-            display_name = default_name
-            if default_name.lower().startswith("channel ") and title_hint and title_hint != ch_id:
-                display_name = title_hint
-
-            if video_id:
-                watch_url = f"https://www.youtube.com/watch?v={video_id}"
-                extinf = f'#EXTINF:-1 tvg-id="{ch_id}" tvg-name="{display_name}" tvg-logo="{logo}" group-title="{group}",{display_name} (LIVE)'
-                lines.append(extinf)
-                lines.append(watch_url)
-                print(f"[LIVE] {display_name} ({ch_id}) -> {watch_url}")
-            else:
-                print(f"[OFFLINE] {display_name} ({ch_id}) - No active live stream found.")
-        except (urllib.error.URLError, TimeoutError, Exception) as exc:
-            print(f"[ERROR] {default_name} ({ch_id}) -> {exc}")
+        label = name if name else handle
+        watch_url = find_live_watch_url(handle)
+        if watch_url:
+            extinf = f'#EXTINF:-1 tvg-id="{handle}" tvg-name="{label}" tvg-logo="{logo}" group-title="{group}",{label}'
+            lines.append(extinf)
+            lines.append(watch_url)
+            print(f"[LIVE] {label} -> {watch_url}")
+        else:
+            print(f"[OFFLINE] {label} ({handle})")
 
     with open(PLAYLIST_FILE, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")

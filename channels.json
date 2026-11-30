@@ -1,19 +1,19 @@
 [
   {
-    "name": "Channel 1",
-    "channel_id": "UCN6sm8iHiPd0cnoUardDAnw",
+    "name": "Somoy TV",
+    "handle": "@somoynews360",
     "group": "BD News",
     "logo": ""
   },
   {
-    "name": "Channel 2",
-    "channel_id": "UC2HXZuHFLddZib4gDl1m6cA",
+    "name": "Ekattor TV",
+    "handle": "@ekattortelevision",
     "group": "BD News",
     "logo": ""
   },
   {
-    "name": "Channel 3",
-    "channel_id": "UCxHoBXkY88Tb8z1Ssj6CWsQ",
+    "name": "Star News",
+    "handle": "@starnews.television",
     "group": "BD News",
     "logo": ""
   }
