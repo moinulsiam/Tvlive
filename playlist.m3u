@@ -1,2 +1,6 @@
 #EXTM3U
-# Playlist will be automatically populated by GitHub Actions every 12 hours.
+# Updated: 2026-11-30 15:44:35 UTC
+#EXTINF:-1 tvg-id="@somoynews360" tvg-name="Somoy TV" tvg-logo="" group-title="BD News",Somoy TV
+https://www.youtube.com/watch?v=92r--pKzBj0
+#EXTINF:-1 tvg-id="@starnews.television" tvg-name="Star News" tvg-logo="" group-title="BD News",Star News
+https://www.youtube.com/watch?v=Meej-vayJls
