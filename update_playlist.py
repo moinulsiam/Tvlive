@@ -26,7 +26,6 @@ def fetch_html(url: str) -> str:
 
 
 def extract_channel_title(html: str, fallback: str) -> str:
-    # Try og:title or <title>
     m = re.search(r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']', html)
     if m:
         title = m.group(1).strip()
@@ -41,21 +40,16 @@ def extract_channel_title(html: str, fallback: str) -> str:
 
 
 def find_live_video_id(channel_id: str) -> tuple[str | None, str]:
-    """
-    Checks https://www.youtube.com/channel/<ID>/live for an active live stream.
-    Returns (video_id, channel_name_hint).
-    """
     live_url = f"https://www.youtube.com/channel/{channel_id}/live"
     html = fetch_html(live_url)
     title_hint = extract_channel_title(html, channel_id)
 
-    # Look for canonical watch URL or videoId in ytInitialPlayerResponse
     canonical_match = re.search(r'<link[^>]+rel=["\']canonical["\'][^>]+href=["\']https?://www\.youtube\.com/watch\?v=([a-zA-Z0-9_-]{11})["\']', html)
     is_live_now = (
         '"isLive":true' in html
         or '"isLiveNow":true' in html
         or '"badging":{"badgeRenderer":{"label":{"simpleText":"LIVE"}' in html
-        or 'LIVE' in html and '"style":"LIVE"' in html
+        or ('LIVE' in html and '"style":"LIVE"' in html)
     )
 
     vid_match = re.search(r'"videoId":"([a-zA-Z0-9_-]{11})"', html)
@@ -64,11 +58,9 @@ def find_live_video_id(channel_id: str) -> tuple[str | None, str]:
     if video_id and is_live_now:
         return video_id, title_hint
 
-    # Fallback: check /streams tab for an active LIVE badge
     streams_url = f"https://www.youtube.com/channel/{channel_id}/streams"
     try:
         s_html = fetch_html(streams_url)
-        # Look for videoId near LIVE badge
         for m in re.finditer(r'"videoId":"([a-zA-Z0-9_-]{11})"', s_html):
             candidate = m.group(1)
             window = s_html[max(0, m.start() - 400): m.end() + 800]
